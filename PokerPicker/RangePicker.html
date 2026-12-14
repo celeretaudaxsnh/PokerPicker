@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Poker range picker</title>
+<meta name="claude:search" content="A poker preflop range editor with a 13 by 13 hand grid. Paint hands as raise, call or fold by clicking or dragging, set mixed frequencies, and see combo counts and percentages update live. Save several named ranges, undo changes, and copy or paste ranges as text, export the chart as a PNG image, export the raise or call range as PioSOLVER range text, back up all ranges to a file, or link a file on disk that autosaves. Similar to a range builder or chart viewer used in poker study tools.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:light-dark(#e6e8eb,#101216);--panel:light-dark(#ffffff,#1a1d23);--ink:light-dark(#15171b,#eceef2);--mut:light-dark(#5d636d,#9aa1ad);--line:light-dark(#d3d7dd,#2c3039);--r:#b0282c;--c:#6aac4c;--f:#4b8fd6;--acc:#f2b632}
+:root[data-theme]{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:8px;min-height:44px;padding:0 14px;font-weight:600}
+button:hover{border-color:var(--mut)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{max-width:1240px;margin:0 auto;padding:20px 16px 8px;display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between}
+header h1{font-size:clamp(32px,5vw,46px)}
+header p{margin:4px 0 0;color:var(--mut);font-size:15px}
+.lib{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.lib select{min-height:44px;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:0 10px;font-size:16px;max-width:260px}
+</style>
+<header>
+  <div>
+    <h1>Range picker</h1>
+    <p>Pick a brush, then click or drag across the grid. Alt-click a hand to copy its mix.</p>
+  </div>
+  <div class="lib">
+    <select id="libSel" aria-label="Saved ranges"></select>
+    <button id="newBtn">New</button>
+    <button id="dupBtn">Duplicate</button>
+    <button id="delBtn">Delete</button>
+    <button id="bkBtn">Backup file</button>
+    <button id="rsBtn">Restore file</button>
+    <input type="file" id="rsFile" accept=".json,application/json" hidden>
+  </div>
+</header>
+<style>
+#fileBar{max-width:1240px;margin:0 auto;padding:4px 16px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#fileBar button{min-height:38px;font-size:15px}
+#fileStat{font-size:14px;color:var(--mut)}
+#fileStat b{color:var(--ink)}
+#fileStat.warn{color:var(--r)}
+</style>
+<div id="fileBar">
+  <span id="fileStat">Linked file saving works on your own site in Chrome or Edge (desktop).</span>
+  <button id="fNew" hidden>New range file</button>
+  <button id="fOpen" hidden>Open range file</button>
+  <button id="fRe" hidden style="border-color:var(--acc)">Reconnect file</button>
+  <button id="fUn" hidden>Unlink</button>
+</div>
+<p id="libMsg" style="max-width:1240px;margin:0 auto;padding:0 16px;font-size:14px;color:var(--mut);min-height:20px"></p>
+
+<style>
+main{max-width:1240px;margin:0 auto;padding:8px 16px 40px;display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1fr) 360px;align-items:start}}
+.board{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+.title{width:100%;border:0;background:transparent;font:700 clamp(24px,3.4vw,34px)/1.1 "Barlow Condensed",sans-serif;padding:4px 2px 10px}
+.title:focus{outline:none;border-bottom:2px solid var(--acc)}
+#grid{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:2px;aspect-ratio:1;touch-action:none;user-select:none;-webkit-user-select:none;background:#c9ced6;border-radius:6px;padding:2px}
+.cell{display:grid;place-items:center;border-radius:3px;color:#fff;font-weight:600;font-size:clamp(9px,1.5vw,15px);text-shadow:0 1px 2px rgba(0,0,0,.55);cursor:crosshair;position:relative;overflow:hidden}
+.cell.pair{box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+.cell:hover{outline:2px solid var(--acc);outline-offset:-2px;z-index:1}
+.info{min-height:24px;margin-top:10px;color:var(--mut);font-size:15px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.tools button{font-size:15px}
+</style>
+<main>
+<section class="board">
+  <input class="title" id="title" aria-label="Range name" value="">
+  <div id="grid" role="grid" aria-label="Hand grid"></div>
+  <div class="info" id="info">Hover a hand to see its frequencies.</div>
+  <div class="tools">
+    <button id="undoBtn">Undo</button>
+    <button id="redoBtn">Redo</button>
+    <button data-fill="pairs">Brush all pairs</button>
+    <button data-fill="suited">Brush all suited</button>
+    <button data-fill="offsuit">Brush all offsuit</button>
+    <button data-fill="all">Brush everything</button>
+    <button id="imgBtn" style="border-color:var(--acc)">Export image</button>
+  </div>
+</section>
+
+<style>
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:grid;place-items:center;padding:16px;z-index:10}
+#modal[hidden]{display:none}
+.mbox{background:var(--panel);border-radius:14px;padding:16px;max-width:min(900px,100%);max-height:100%;overflow:auto;display:grid;gap:12px}
+.mbox img{width:100%;height:auto;border-radius:8px;display:block}
+.mbtns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#imgMsg{font-size:14px;color:var(--mut)}
+</style>
+<div id="modal" hidden role="dialog" aria-modal="true" aria-label="Export image">
+  <div class="mbox">
+    <img id="imgPrev" alt="Range chart image">
+    <div class="mbtns">
+      <button id="pngBtn" hidden>Download PNG</button>
+      <button id="cpImgBtn">Copy image</button>
+      <button id="closeBtn">Close</button>
+      <span id="imgMsg">You can also right-click or long-press the image to save it.</span>
+    </div>
+  </div>
+</div>
+
+<style>
+aside{display:grid;gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card h2{font-size:24px;margin-bottom:10px}
+.brushes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.brushes button{padding:0 6px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:15px}
+.brushes button[aria-pressed=true]{border:2px solid var(--ink)}
+.sw{width:14px;height:14px;border-radius:3px;flex:none}
+.mix{margin-top:12px;display:grid;gap:8px}
+.mix[hidden]{display:none}
+.mix label{display:grid;grid-template-columns:5.5em minmax(0,1fr) 3em;gap:8px;align-items:center;font-size:15px}
+.mix input{width:100%;height:28px}
+.mixprev{height:22px;border-radius:5px}
+.legend{display:grid;gap:10px}
+.row{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:10px;align-items:center}
+.row input{border:0;border-bottom:1px dashed var(--line);background:transparent;font-weight:600;font-size:16px;padding:2px 0}
+.row b{font-variant-numeric:tabular-nums;font-size:15px}
+.bar{grid-column:2/4;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%}
+.vpip{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);color:var(--mut);font-size:15px}
+.vpip b{color:var(--ink)}
+textarea{width:100%;min-height:110px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:10px;font:14px/1.45 ui-monospace,Menlo,monospace;resize:vertical}
+.io{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.note{font-size:13px;color:var(--mut);margin:8px 0 0}
+</style>
+<aside>
+  <div class="card">
+    <h2>Brush</h2>
+    <div class="brushes" id="brushes">
+      <button data-b="r" aria-pressed="true"><span class="sw" style="background:var(--r)"></span><span data-lab="0">Raise</span></button>
+      <button data-b="c" aria-pressed="false"><span class="sw" style="background:var(--c)"></span><span data-lab="1">Call</span></button>
+      <button data-b="f" aria-pressed="false"><span class="sw" style="background:var(--f)"></span><span data-lab="2">Fold</span></button>
+      <button data-b="m" aria-pressed="false"><span class="sw" id="mixSw"></span>Mix</button>
+    </div>
+    <div class="mix" id="mixBox" hidden>
+      <label><span data-lab="0">Raise</span><input type="range" id="mixR" min="0" max="100" step="5" value="50"><b id="mixRv">50%</b></label>
+      <label><span data-lab="1">Call</span><input type="range" id="mixC" min="0" max="100" step="5" value="50"><b id="mixCv">50%</b></label>
+      <label><span data-lab="2">Fold</span><span class="mixprev" id="mixPrev"></span><b id="mixFv">0%</b></label>
+    </div>
+    <p class="note">Keys: 1 raise · 2 call · 3 fold · 4 mix · Ctrl+Z undo</p>
+  </div>
+
+  <div class="card">
+    <h2>Totals</h2>
+    <div class="legend" id="legend"></div>
+    <div class="vpip" id="vpip"></div>
+    <p class="note">Click an action name to rename it (e.g. 3-bet, Jam).</p>
+  </div>
+
+  <div class="card">
+    <h2>PioSOLVER export</h2>
+    <div class="brushes" id="pioSel" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+      <button data-p="0" aria-pressed="true"><span class="sw" style="background:var(--r)"></span><span data-lab="0">Raise</span></button>
+      <button data-p="1" aria-pressed="false"><span class="sw" style="background:var(--c)"></span><span data-lab="1">Call</span></button>
+      <button data-p="01" aria-pressed="false">Both</button>
+    </div>
+    <textarea id="pio" readonly spellcheck="false" aria-label="PioSOLVER range" style="margin-top:10px"></textarea>
+    <div class="io">
+      <button id="pioCopy">Copy</button>
+      <label style="display:flex;align-items:center;gap:8px;font-size:15px;min-height:44px"><input type="checkbox" id="pioMix" checked style="width:20px;height:20px"> Include mixed hands as weights</label>
+    </div>
+    <p class="note" id="pioMsg">Mixed hands export as <code>86o:0.7</code>. Untick to export only 100% hands.</p>
+  </div>
+
+  <div class="card">
+    <h2>Import / export</h2>
+    <textarea id="io" spellcheck="false" aria-label="Range text"></textarea>
+    <div class="io">
+      <button id="copyBtn">Copy</button>
+      <button id="loadBtn">Load text into range</button>
+    </div>
+    <p class="note" id="ioMsg">Format: <code>AA:r, AKs:r, 86o:c70f30</code>. Hands not listed are folds. Hands with no action (<code>AA, KK</code>) get the current brush.</p>
+  </div>
+</aside>
+</main>
+
+<script>
+{
+const RK='AKQJT98765432';
+const H=[];
+for(let i=0;i<13;i++)for(let j=0;j<13;j++){
+  const n=i==j?RK[i]+RK[i]:i<j?RK[i]+RK[j]+'s':RK[j]+RK[i]+'o';
+  H.push({n,k:i==j?6:i<j?4:12,t:i==j?'pairs':i<j?'suited':'offsuit'});
+}
+const KEY='rangePicker.v1';
+const $=id=>document.getElementById(id);
+const uid=()=>Math.random().toString(36).slice(2,9);
+const blank=()=>Object.fromEntries(H.map(h=>[h.n,[0,0,100]]));
+
+function sampleRange(){
+  const rows=['RRRRRCCCCRRRC','RRRRRCCCCCCCC','RRRRRCCCCCCCC','RCCRRCCCCRRCC','CCCCRRCCCRRCC','CCRRRRRCCCCCF','CRRRRCRRCCCFF','RRFFFCCCRCCCF','RCFFFFMCCRCCF','CFFFFFFMCCRCF','CFFFFFFFFCCCC','CFFFFFFFFFFCC','CFFFFFFFFFFFC'];
+  const map={R:[100,0,0],C:[0,100,0],F:[0,0,100]};
+  const hands={};
+  H.forEach((h,idx)=>{const ch=rows[Math.floor(idx/13)][idx%13];hands[h.n]=map[ch]?[...map[ch]]:[0,50,50]});
+  hands['86o']=[0,70,30];hands['75o']=[0,30,70];
+  return {id:uid(),name:'BB vs SB 3bb Open EXPLO',labels:['Raise','Call','Fold'],hands};
+}
+
+let lib;
+try{lib=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+let freshLib=false;
+if(!lib||!Array.isArray(lib.ranges)||!lib.ranges.length){const s=sampleRange();lib={ranges:[s],active:s.id};freshLib=true}
+let onSave=()=>{};
+const save=(touch=true)=>{if(touch&&cur)cur.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(lib))}catch(e){}onSave()};
+let cur=lib.ranges.find(r=>r.id==lib.active)||lib.ranges[0];
+
+let brush='r',mix=[50,50],undo=[],redo=[],painting=false,delArm=false;
+
+const grid=$('grid');
+grid.innerHTML=H.map((h,i)=>`<div class="cell${h.t=='pairs'?' pair':''}" data-i="${i}" role="gridcell">${h.n}</div>`).join('');
+const cells=[...grid.children];
+
+const grad=v=>{const a=v[0],b=a+v[1];return `linear-gradient(90deg,var(--r) 0 ${a}%,var(--c) ${a}% ${b}%,var(--f) ${b}% 100%)`};
+const paintCell=i=>{cells[i].style.background=grad(cur.hands[H[i].n])};
+const paintAll=()=>cells.forEach((c,i)=>paintCell(i));
+
+function brushVal(){
+  if(brush=='r')return[100,0,0];
+  if(brush=='c')return[0,100,0];
+  if(brush=='f')return[0,0,100];
+  return[mix[0],mix[1],100-mix[0]-mix[1]];
+}
+function snap(){undo.push(JSON.stringify(cur.hands));if(undo.length>200)undo.shift();redo=[]}
+function apply(i){const v=brushVal(),o=cur.hands[H[i].n];if(o[0]==v[0]&&o[1]==v[1]&&o[2]==v[2])return;cur.hands[H[i].n]=v;paintCell(i);stats()}
+
+function showInfo(i){
+  const h=H[i],v=cur.hands[h.n],L=cur.labels;
+  $('info').textContent=`${h.n} · ${h.k} combos · ${L[0]} ${v[0]}% · ${L[1]} ${v[1]}% · ${L[2]} ${v[2]}%`;
+}
+
+grid.addEventListener('pointerdown',e=>{
+  const c=e.target.closest('.cell');if(!c)return;
+  e.preventDefault();
+  const i=+c.dataset.i;
+  if(e.altKey){const v=cur.hands[H[i].n];mix=[v[0],v[1]];syncMix();setBrush('m');return}
+  snap();painting=true;apply(i);showInfo(i);
+});
+window.addEventListener('pointermove',e=>{
+  if(!painting)return;
+  const el=document.elementFromPoint(e.clientX,e.clientY);
+  const c=el&&el.closest&&el.closest('#grid .cell');
+  if(c){apply(+c.dataset.i);showInfo(+c.dataset.i)}
+});
+const stop=()=>{if(painting){painting=false;save();exportText()}};
+window.addEventListener('pointerup',stop);
+window.addEventListener('pointercancel',stop);
+grid.addEventListener('pointerover',e=>{const c=e.target.closest('.cell');if(c&&!painting)showInfo(+c.dataset.i)});
+
+function setBrush(b){
+  brush=b;
+  document.querySelectorAll('#brushes button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.b==b));
+  $('mixBox').hidden=b!='m';
+}
+$('brushes').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setBrush(b.dataset.b)});
+
+function syncMix(){
+  $('mixR').value=mix[0];$('mixC').value=mix[1];
+  $('mixRv').textContent=mix[0]+'%';$('mixCv').textContent=mix[1]+'%';$('mixFv').textContent=(100-mix[0]-mix[1])+'%';
+  const g=grad([mix[0],mix[1],100-mix[0]-mix[1]]);
+  $('mixPrev').style.background=g;$('mixSw').style.background=g;
+}
+$('mixR').addEventListener('input',e=>{mix[0]=+e.target.value;if(mix[0]+mix[1]>100)mix[1]=100-mix[0];syncMix()});
+$('mixC').addEventListener('input',e=>{mix[1]=+e.target.value;if(mix[0]+mix[1]>100)mix[0]=100-mix[1];syncMix()});
+
+function stats(){
+  const t=[0,0,0];
+  H.forEach(h=>{const v=cur.hands[h.n];for(let a=0;a<3;a++)t[a]+=h.k*v[a]/100});
+  const cols=['var(--r)','var(--c)','var(--f)'];
+  const leg=$('legend');
+  if(!leg.children.length){
+    leg.innerHTML=[0,1,2].map(a=>`<div class="row"><span class="sw" style="background:${cols[a]};width:16px;height:16px"></span><input data-l="${a}" aria-label="Action ${a+1} name"><b id="st${a}"></b><div class="bar"><i id="bar${a}" style="background:${cols[a]}"></i></div></div>`).join('');
+    leg.querySelectorAll('input').forEach(inp=>inp.addEventListener('input',e=>{cur.labels[+e.target.dataset.l]=e.target.value||DEF[+e.target.dataset.l];labels();save()}));
+  }
+  for(let a=0;a<3;a++){
+    const p=t[a]/1326*100;
+    $('st'+a).textContent=`${p.toFixed(1)}% · ${fmt(t[a])}/1326`;
+    $('bar'+a).style.width=p+'%';
+  }
+  const vp=t[0]+t[1];
+  $('vpip').innerHTML=`Playing <b>${(vp/1326*100).toFixed(1)}%</b> of hands (${fmt(vp)} combos)`;
+  pioOut();
+}
+const fmt=x=>Number.isInteger(x)?x:x.toFixed(1);
+const DEF=['Raise','Call','Fold'];
+function labels(){
+  document.querySelectorAll('[data-lab]').forEach(s=>s.textContent=cur.labels[+s.dataset.lab]);
+  document.querySelectorAll('#legend input').forEach(i=>{if(document.activeElement!==i)i.value=cur.labels[+i.dataset.l]});
+}
+
+function exportText(){
+  const out=[];
+  H.forEach(h=>{
+    const v=cur.hands[h.n];if(v[2]==100)return;
+    const pure=v.indexOf(100);
+    out.push(pure>=0?`${h.n}:${'rcf'[pure]}`:`${h.n}:`+['r','c','f'].map((k,a)=>v[a]?k+v[a]:'').join(''));
+  });
+  $('io').value=out.join(', ');
+}
+function norm(s){return s.length<2?null:s[0].toUpperCase()+s[1].toUpperCase()+(s[2]||'').toLowerCase()}
+$('loadBtn').addEventListener('click',()=>{
+  const toks=$('io').value.split(/[\s,;]+/).filter(Boolean);
+  const names=new Set(H.map(h=>h.n));
+  const next=blank();let bad=[];
+  toks.forEach(t=>{
+    const [hn,act]=t.split(':');const n=norm(hn);
+    if(!names.has(n)){bad.push(t);return}
+    if(!act){next[n]=brushVal();return}
+    const a=act.toLowerCase();
+    if(/^[rcf]$/.test(a)){next[n]=[a=='r'?100:0,a=='c'?100:0,a=='f'?100:0];return}
+    const v=[0,0,0];let m,ok=false;const re=/([rcf])(\d+)/g;
+    while((m=re.exec(a))){v['rcf'.indexOf(m[1])]=Math.min(100,+m[2]);ok=true}
+    const s=v[0]+v[1]+v[2];
+    if(!ok||s>100){bad.push(t);return}
+    v[2]+=100-s;next[n]=v;
+  });
+  snap();cur.hands=next;paintAll();stats();save();exportText();
+  $('ioMsg').textContent=bad.length?`Loaded, but skipped ${bad.length} unreadable item(s): ${bad.slice(0,5).join(' ')}`:`Loaded ${toks.length} item(s).`;
+});
+$('copyBtn').addEventListener('click',async()=>{
+  try{await navigator.clipboard.writeText($('io').value);$('ioMsg').textContent='Copied to clipboard.'}
+  catch(e){$('io').select();$('ioMsg').textContent='Copy blocked here. The text is selected: press Ctrl+C.'}
+});
+
+function doUndo(){if(!undo.length)return;redo.push(JSON.stringify(cur.hands));cur.hands=JSON.parse(undo.pop());paintAll();stats();save();exportText()}
+function doRedo(){if(!redo.length)return;undo.push(JSON.stringify(cur.hands));cur.hands=JSON.parse(redo.pop());paintAll();stats();save();exportText()}
+$('undoBtn').addEventListener('click',doUndo);
+$('redoBtn').addEventListener('click',doRedo);
+
+document.querySelectorAll('[data-fill]').forEach(b=>b.addEventListener('click',()=>{
+  const f=b.dataset.fill;snap();
+  H.forEach((h,i)=>{if(f=='all'||h.t==f)cur.hands[h.n]=brushVal()});
+  paintAll();stats();save();exportText();
+}));
+
+document.addEventListener('keydown',e=>{
+  if(e.target.matches('input,textarea,select'))return;
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()=='z'){e.preventDefault();e.shiftKey?doRedo():doUndo();return}
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()=='y'){e.preventDefault();doRedo();return}
+  const m={'1':'r','2':'c','3':'f','4':'m'}[e.key];if(m)setBrush(m);
+});
+
+function fillLib(){
+  $('libSel').innerHTML=lib.ranges.map(r=>`<option value="${r.id}">${esc(r.name||'Untitled')}</option>`).join('');
+  $('libSel').value=cur.id;
+}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function open(r){
+  cur=r;lib.active=r.id;if(!cur.labels)cur.labels=[...DEF];
+  undo=[];redo=[];$('title').value=cur.name;
+  paintAll();labels();stats();exportText();fillLib();save(false);disarm();
+}
+$('libSel').addEventListener('change',e=>open(lib.ranges.find(r=>r.id==e.target.value)));
+$('title').addEventListener('input',e=>{cur.name=e.target.value;save();const o=$('libSel').selectedOptions[0];if(o)o.textContent=cur.name||'Untitled'});
+$('newBtn').addEventListener('click',()=>{const r={id:uid(),name:'New range',labels:[...DEF],hands:blank(),updated:Date.now()};lib.ranges.push(r);open(r);$('title').select()});
+$('dupBtn').addEventListener('click',()=>{const r=JSON.parse(JSON.stringify(cur));r.id=uid();r.name=(cur.name||'Range')+' copy';r.updated=Date.now();lib.ranges.push(r);open(r)});
+function disarm(){delArm=false;$('delBtn').textContent='Delete';$('delBtn').style.color=''}
+$('delBtn').addEventListener('click',()=>{
+  if(!delArm){delArm=true;$('delBtn').textContent='Confirm delete';$('delBtn').style.color='var(--r)';setTimeout(disarm,4000);return}
+  lib.ranges=lib.ranges.filter(r=>r.id!=cur.id);
+  if(!lib.ranges.length)lib.ranges.push({id:uid(),name:'New range',labels:[...DEF],hands:blank()});
+  open(lib.ranges[0]);
+});
+
+/* ---------- image export ---------- */
+const COL={r:'#b0282c',c:'#6aac4c',f:'#4b8fd6'};
+let blob=null;
+function rr(x,y,w,h,r,ctx){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+async function render(){
+  try{await document.fonts.ready}catch(e){}
+  const S=2,P=30,CS=70,G=3,GW=13*CS,PW=340,TH=70;
+  const W=P+GW+P+PW+P,Ht=P+TH+GW+P;
+  const cv=document.createElement('canvas');cv.width=W*S;cv.height=Ht*S;
+  const x=cv.getContext('2d');x.scale(S,S);
+  x.fillStyle='#ffffff';x.fillRect(0,0,W,Ht);
+  x.fillStyle='#15171b';x.textBaseline='middle';
+  x.font='700 44px "Barlow Condensed", sans-serif';
+  x.fillText(cur.name||'Untitled range',P,P+TH/2-6,W-2*P);
+  const gy=P+TH;
+  H.forEach((h,i)=>{
+    const cx=P+(i%13)*CS,cy=gy+Math.floor(i/13)*CS,w=CS-G,v=cur.hands[h.n];
+    x.save();rr(cx,cy,w,w,5,x);x.clip();
+    let off=0;[['r',0],['c',1],['f',2]].forEach(([k,a])=>{const sw=w*v[a]/100;if(sw>0){x.fillStyle=COL[k];x.fillRect(cx+off,cy,sw+.5,w)}off+=sw});
+    x.restore();
+    if(h.t=='pairs'){x.strokeStyle='rgba(255,255,255,.4)';x.lineWidth=1.5;rr(cx+.75,cy+.75,w-1.5,w-1.5,5,x);x.stroke()}
+    x.font='600 21px Barlow, sans-serif';x.textAlign='center';
+    x.fillStyle='rgba(0,0,0,.45)';x.fillText(h.n,cx+w/2+1,cy+w/2+2);
+    x.fillStyle='#fff';x.fillText(h.n,cx+w/2,cy+w/2+1);
+  });
+  x.textAlign='left';
+  const px=P+GW+P;let y=gy;
+  const t=[0,0,0];H.forEach(h=>{const v=cur.hands[h.n];for(let a=0;a<3;a++)t[a]+=h.k*v[a]/100});
+  x.fillStyle='#f0f2f5';rr(px,y,PW,300,10,x);x.fill();
+  y+=36;
+  ['r','c','f'].forEach((k,a)=>{
+    x.fillStyle=COL[k];rr(px+20,y-14,28,28,5,x);x.fill();
+    x.fillStyle='#15171b';x.font='600 24px Barlow, sans-serif';x.fillText(cur.labels[a],px+62,y,PW-80);
+    x.font='500 20px Barlow, sans-serif';x.fillStyle='#5d636d';
+    x.fillText(`${(t[a]/1326*100).toFixed(1)}%  ·  ${fmt(t[a])} / 1326 combos`,px+62,y+30);
+    x.fillStyle='#d9dde3';x.fillRect(px+20,y+52,PW-40,8);
+    x.fillStyle=COL[k];x.fillRect(px+20,y+52,(PW-40)*t[a]/1326,8);
+    y+=86;
+  });
+  x.fillStyle='#15171b';x.font='600 22px Barlow, sans-serif';
+  x.fillText(`Playing ${((t[0]+t[1])/1326*100).toFixed(1)}%`,px+20,y);
+  return new Promise(res=>cv.toBlob(b=>res(b),'image/png'));
+}
+$('imgBtn').addEventListener('click',async()=>{
+  $('imgMsg').textContent='You can also right-click or long-press the image to save it.';
+  blob=await render();
+  const old=$('imgPrev').src;if(old.startsWith('blob:'))URL.revokeObjectURL(old);
+  $('imgPrev').src=URL.createObjectURL(blob);
+  $('modal').hidden=false;$('closeBtn').focus();
+});
+const closeM=()=>{$('modal').hidden=true;$('imgBtn').focus()};
+$('closeBtn').addEventListener('click',closeM);
+$('modal').addEventListener('click',e=>{if(e.target.id=='modal')closeM()});
+document.addEventListener('keydown',e=>{if(e.key=='Escape'&&!$('modal').hidden)closeM()});
+$('cpImgBtn').addEventListener('click',async()=>{
+  try{await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);$('imgMsg').textContent='Image copied. Paste it anywhere.'}
+  catch(e){$('imgMsg').textContent='Copy is blocked here. Right-click or long-press the image instead.'}
+});
+
+/* ---------- PioSOLVER export ---------- */
+let pioA=[0];
+function runs(arr){const r=[];let s=null;arr.forEach((v,i)=>{if(v){if(s===null)s=i}else if(s!==null){r.push([s,i-1]);s=null}});if(s!==null)r.push([s,arr.length-1]);return r}
+function compress(w,mixed){
+  const full=n=>w[n]>=100,out=[];
+  runs([...RK].map(c=>full(c+c))).forEach(([a,b])=>{const hi=RK[a]+RK[a],lo=RK[b]+RK[b];out.push(a==b?hi:a==0?lo+'+':hi+'-'+lo)});
+  for(const s of ['s','o'])for(let h=0;h<12;h++){
+    const ks=[];for(let k=h+1;k<13;k++)ks.push(full(RK[h]+RK[k]+s));
+    runs(ks).forEach(([a,b])=>{const A=RK[h]+RK[h+1+a]+s,B=RK[h]+RK[h+1+b]+s;out.push(a==b?A:a==0?B+'+':A+'-'+B)});
+  }
+  if(mixed)H.forEach(h=>{const v=w[h.n];if(v>0&&v<100)out.push(h.n+':'+(+(v/100).toFixed(3)))});
+  return out.join(', ');
+}
+function pioOut(){
+  const w={};H.forEach(h=>{w[h.n]=Math.min(100,pioA.reduce((s,a)=>s+cur.hands[h.n][a],0))});
+  $('pio').value=compress(w,$('pioMix').checked);
+}
+$('pioSel').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  pioA=[...b.dataset.p].map(Number);
+  document.querySelectorAll('#pioSel button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  pioOut();
+});
+$('pioMix').addEventListener('change',pioOut);
+$('pioCopy').addEventListener('click',async()=>{
+  try{await navigator.clipboard.writeText($('pio').value);$('pioMsg').textContent='Copied. Paste it into PioSOLVER.'}
+  catch(e){$('pio').select();$('pioMsg').textContent='Copy blocked here. The text is selected: press Ctrl+C.'}
+});
+
+/* ---------- file backup (works fully when self-hosted) ---------- */
+let framed=true;try{framed=window.self!==window.top}catch(e){}
+if(!framed)$('pngBtn').hidden=false;
+function dlFile(name,data,type){
+  const u=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type}));
+  const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(u),2000);
+}
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const libMsg=t=>{$('libMsg').textContent=t};
+$('bkBtn').addEventListener('click',async()=>{
+  const json=JSON.stringify({app:'rangePicker',v:1,saved:today(),ranges:lib.ranges},null,1);
+  if(!framed){dlFile(`poker-ranges-${today()}.json`,json,'application/json');libMsg(`Backup downloaded (${lib.ranges.length} ranges).`);return}
+  try{await navigator.clipboard.writeText(json);libMsg('File downloads are blocked inside Claude, so the backup was copied to your clipboard. On your own site this button downloads a .json file.')}
+  catch(e){libMsg('File downloads are blocked inside Claude. This button downloads a .json file on your own site.')}
+});
+$('rsBtn').addEventListener('click',()=>$('rsFile').click());
+$('rsFile').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{
+    const d=JSON.parse(await f.text());
+    const rs=(d&&Array.isArray(d.ranges))?d.ranges:null;
+    if(!rs||!rs.length)throw 0;
+    let added=0,updated=0;
+    rs.forEach(r=>{
+      if(!r||typeof r.hands!='object')return;
+      const hands=blank();
+      H.forEach(h=>{const v=r.hands[h.n];if(Array.isArray(v)&&v.length==3&&v.every(n=>typeof n=='number'))hands[h.n]=v});
+      const clean={id:String(r.id||uid()),name:String(r.name||'Restored range'),labels:Array.isArray(r.labels)&&r.labels.length==3?r.labels.map(String):[...DEF],hands};
+      const i=lib.ranges.findIndex(x=>x.id==clean.id);
+      if(i>=0){lib.ranges[i]=clean;updated++}else{lib.ranges.push(clean);added++}
+    });
+    open(lib.ranges.find(x=>x.id==String(rs[0].id))||lib.ranges[0]);
+    libMsg(`Restored: ${added} added, ${updated} updated.`);
+  }catch(err){libMsg('That file could not be read as a range backup.')}
+});
+$('pngBtn').addEventListener('click',()=>{if(blob)dlFile(((cur.name||'range').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'-')||'range')+'.png',blob)});
+
+/* ---------- linked file (File System Access API) ---------- */
+const fsOK=!framed&&'showOpenFilePicker' in window&&'showSaveFilePicker' in window&&'indexedDB' in window;
+let fh=null,live=false,wt=null,lastSaved='';
+const idb=(mode,fn)=>new Promise((res,rej)=>{
+  const r=indexedDB.open('rangePicker',1);
+  r.onupgradeneeded=()=>r.result.createObjectStore('kv');
+  r.onerror=()=>rej(r.error);
+  r.onsuccess=()=>{const tx=r.result.transaction('kv',mode),q=fn(tx.objectStore('kv'));tx.oncomplete=()=>res(q&&q.result);tx.onerror=()=>rej(tx.error)};
+});
+const getH=()=>idb('readonly',st=>st.get('fh')),setH=h=>idb('readwrite',st=>st.put(h,'fh')),delH=()=>idb('readwrite',st=>st.delete('fh'));
+const hm=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+function fileUI(msg,warn){
+  const st=$('fileStat');st.className=warn?'warn':'';
+  st.innerHTML='';
+  if(fh){const b=document.createElement('b');b.textContent=fh.name;st.append(live?'Linked to ':'File ',b,' · '+msg)}
+  else st.textContent=msg;
+  $('fNew').hidden=$('fOpen').hidden=!!(fh&&live);
+  $('fRe').hidden=!(fh&&!live);
+  $('fUn').hidden=!fh;
+}
+function cleanRange(r){
+  const hands=blank();
+  H.forEach(h=>{const v=r.hands&&r.hands[h.n];if(Array.isArray(v)&&v.length==3&&v.every(n=>typeof n=='number'))hands[h.n]=v});
+  return {id:String(r.id||uid()),name:String(r.name||'Range'),labels:Array.isArray(r.labels)&&r.labels.length==3?r.labels.map(String):[...DEF],hands,updated:+r.updated||0};
+}
+async function readFile(){
+  const t=await (await fh.getFile()).text();
+  if(!t.trim())return [];
+  const d=JSON.parse(t);
+  if(!d||!Array.isArray(d.ranges))throw new Error('not a range file');
+  const rs=d.ranges.filter(r=>r&&typeof r.hands=='object').map(cleanRange);
+  rs.active=d.active;return rs;
+}
+function merge(fileRanges){
+  if(freshLib&&fileRanges.length&&lib.ranges.every(r=>!r.updated)){lib.ranges=[];lib.active=fileRanges.active}
+  freshLib=false;
+  // newest edit wins per range; ranges only in one place are kept
+  fileRanges.forEach(fr=>{
+    const i=lib.ranges.findIndex(x=>x.id==fr.id);
+    if(i<0)lib.ranges.push(fr);else if((fr.updated||0)>=(lib.ranges[i].updated||0))lib.ranges[i]=fr;
+  });
+  if(!lib.ranges.length)lib.ranges.push({id:uid(),name:'New range',labels:[...DEF],hands:blank(),updated:Date.now()});
+  open(lib.ranges.find(x=>x.id==lib.active)||lib.ranges[0]);
+}
+async function writeNow(){
+  clearTimeout(wt);wt=null;
+  if(!fh||!live)return;
+  const json=JSON.stringify({app:'rangePicker',v:1,saved:today(),active:lib.active,ranges:lib.ranges},null,1);
+  if(json==lastSaved)return;
+  try{const w=await fh.createWritable();await w.write(json);await w.close();lastSaved=json;fileUI('saved '+hm())}
+  catch(e){live=false;fileUI('could not save. Click Reconnect file.',true)}
+}
+onSave=()=>{if(fh&&live){clearTimeout(wt);wt=setTimeout(writeNow,700)}};
+async function connect(fresh){
+  try{
+    if(fresh){await writeNow()}
+    else merge(await readFile());
+    live=true;lastSaved='';await writeNow();
+    fileUI('saved '+hm());
+  }catch(e){live=false;fileUI('could not read this file ('+(e.message||'error')+').',true)}
+}
+$('fNew').addEventListener('click',async()=>{
+  try{
+    fh=await window.showSaveFilePicker({suggestedName:'poker-ranges.json',types:[{description:'Poker range file',accept:{'application/json':['.json']}}]});
+    await setH(fh);live=true;lastSaved='';await connect(true);
+  }catch(e){if(e.name!='AbortError')fileUI('could not create the file.',true)}
+});
+$('fOpen').addEventListener('click',async()=>{
+  try{
+    [fh]=await window.showOpenFilePicker({types:[{description:'Poker range file',accept:{'application/json':['.json']}}]});
+    if((await fh.requestPermission({mode:'readwrite'}))!='granted'){fileUI('write access was not allowed.',true);return}
+    await setH(fh);await connect(false);
+  }catch(e){if(e.name!='AbortError')fileUI('could not open the file.',true)}
+});
+$('fRe').addEventListener('click',async()=>{
+  try{
+    if((await fh.requestPermission({mode:'readwrite'}))!='granted'){fileUI('access not allowed. Click Reconnect file to try again.',true);return}
+    await connect(false);
+  }catch(e){fileUI('could not reconnect. Try Open range file.',true)}
+});
+$('fUn').addEventListener('click',async()=>{
+  await writeNow();
+  try{await delH()}catch(e){}
+  fh=null;live=false;fileUI('Unlinked. Ranges still save in this browser.');
+});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='hidden'&&wt)writeNow()});
+window.addEventListener('pagehide',()=>{if(wt)writeNow()});
+if(fsOK){
+  fileUI('Not linked. Link a file to autosave your ranges to disk.');
+  (async()=>{
+    try{
+      const h=await getH();if(!h)return;
+      fh=h;
+      if((await fh.queryPermission({mode:'readwrite'}))=='granted')await connect(false);
+      else fileUI('click Reconnect file to load and autosave.',true);
+    }catch(e){fh=null;fileUI('Not linked. Link a file to autosave your ranges to disk.')}
+  })();
+}else if(!framed){
+  fileUI('Linked file saving needs Chrome or Edge on desktop. Use Backup file instead.');
+}
+
+syncMix();
+open(cur);
+}
+</script>
+</body>
+</html>

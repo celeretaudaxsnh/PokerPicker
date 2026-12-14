@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Poker Study Tools</title>
+<meta name="claude:search" content="A landing page for a collection of free browser-based poker study tools. A dark green felt hero shows a sample preflop range grid beside the headline, followed by tool cards, a feature rundown for the range picker, and a footer. Similar to a poker training site home page.">
+<meta name="description" content="Free browser-based poker study tools. Build preflop ranges, export to PioSOLVER and more.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f4f5f2;--ink:#15171b;--mut:#5b6169;--felt:#0f3b2c;--felt2:#14503b;--panel:#ffffff;--line:#dcdfd8;--r:#b0282c;--c:#6aac4c;--f:#4b8fd6;--gold:#f2b632}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
+a{color:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border-radius:10px;font-weight:600;text-decoration:none}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{background:radial-gradient(ellipse at 70% 40%,var(--felt2),var(--felt) 70%);color:#f3f1e8}
+nav{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 0}
+.logo{font:700 26px/1 "Barlow Condensed",sans-serif;text-decoration:none;display:flex;align-items:center;gap:10px}
+.logo i{display:grid;grid-template-columns:repeat(2,9px);gap:2px}
+.logo i b{width:9px;height:9px;border-radius:2px}
+nav ul{list-style:none;display:flex;gap:22px;margin:0;padding:0;font-weight:500}
+nav ul a{text-decoration:none;opacity:.85}
+nav ul a:hover{opacity:1}
+.hgrid{display:grid;gap:40px;align-items:center;padding:40px 0 64px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.hgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:56px 0 80px}}
+.hero h1{font-size:clamp(40px,6vw,64px);max-width:12ch}
+.hero p{font-size:19px;max-width:34em;margin:18px 0 28px;color:#d9ddd2}
+.cta{display:flex;flex-wrap:wrap;gap:12px}
+.cta .main{background:var(--gold);color:#1a1405}
+.cta .ghost{border:1.5px solid rgba(243,241,232,.45)}
+.board{background:#0a2a1f;border-radius:16px;padding:14px;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+.board .top{display:flex;justify-content:space-between;align-items:center;font:600 15px Barlow,sans-serif;color:#cfd5c8;padding:0 2px 10px}
+.mini{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:2px;aspect-ratio:1}
+.mini span{border-radius:3px;display:grid;place-items:center;color:#fff;font:600 clamp(7px,1.1vw,11px) Barlow,sans-serif;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.keys{display:flex;flex-wrap:wrap;gap:14px;padding:12px 2px 0;font-size:14px;color:#cfd5c8}
+.keys b{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+</style>
+<header class="hero">
+  <div class="wrap">
+    <nav>
+      <a class="logo" href="#top" aria-label="Home"><i aria-hidden="true"><b style="background:var(--r)"></b><b style="background:var(--c)"></b><b style="background:var(--c)"></b><b style="background:var(--f)"></b></i>Poker Study Tools</a>
+      <ul><li><a href="#tools">Tools</a></li><li><a href="RangePicker.html">Range Picker</a></li></ul>
+    </nav>
+    <div class="hgrid" id="top">
+      <div>
+        <h1>Study tools for serious preflop work</h1>
+        <p>Free tools that run in your browser. Build and save ranges, export them to your solver, and keep your charts as files you own. No sign-up.</p>
+        <div class="cta">
+          <a class="btn main" href="RangePicker.html">Open Range Picker</a>
+          <a class="btn ghost" href="#tools">See all tools</a>
+        </div>
+      </div>
+      <figure class="board" style="margin:0" aria-label="Example preflop range chart">
+        <div class="top"><span>Sample chart</span><span>Illustration only</span></div>
+        <div class="mini" id="mini"></div>
+        <div class="keys"><span><b style="background:var(--r)"></b>Raise</span><span><b style="background:var(--c)"></b>Call</span><span><b style="background:var(--f)"></b>Fold</span></div>
+      </figure>
+    </div>
+  </div>
+</header>
+
+<style>
+.tools{padding-block:64px 24px}
+.tools h2{font-size:clamp(32px,4vw,44px)}
+.tools .lead{color:var(--mut);margin:8px 0 28px;max-width:40em}
+.cards{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:10px}
+.card h3{font-size:28px}
+.tag{align-self:flex-start;font-size:13px;font-weight:600;padding:3px 10px;border-radius:999px}
+.tag.live{background:#e3f1dc;color:#2f6b1d}
+.tag.soon{background:#ecedf0;color:var(--mut)}
+.card p{margin:0;color:var(--mut)}
+.card .btn{margin-top:auto;align-self:flex-start;background:var(--felt);color:#f3f1e8}
+.card.soon{border-style:dashed;background:transparent}
+</style>
+<section class="tools wrap" id="tools">
+  <h2>Tools</h2>
+  <p class="lead">One tool is live so far, with more on the way.</p>
+  <div class="cards" id="cards"></div>
+</section>
+
+<style>
+.feat{padding-block:40px 72px}
+.fbox{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:clamp(20px,4vw,40px);display:grid;gap:32px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.fbox{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
+.fbox h2{font-size:clamp(30px,3.6vw,42px)}
+.fbox .intro p{color:var(--mut);margin:12px 0 22px}
+.fbox .intro .btn{background:var(--gold);color:#1a1405}
+.flist{list-style:none;margin:0;padding:0;display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr))}
+.flist li{border-left:3px solid var(--c);padding:2px 0 2px 14px}
+.flist b{display:block;font-size:17px}
+.flist span{color:var(--mut);font-size:16px}
+</style>
+<section class="feat wrap" id="range-picker">
+  <div class="fbox">
+    <div class="intro">
+      <h2>Range Picker</h2>
+      <p>Paint a 13×13 preflop chart with raise, call and fold, including mixed frequencies. Then take it anywhere: PioSOLVER, an image, or a file on your own drive.</p>
+      <a class="btn" href="RangePicker.html">Open Range Picker</a>
+    </div>
+    <ul class="flist" id="flist"></ul>
+  </div>
+</section>
+
+<style>
+footer{background:var(--felt);color:#cfd5c8;padding:28px 0;font-size:15px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between}
+</style>
+<footer>
+  <div class="wrap">
+    <span>Poker Study Tools</span>
+    <span>Everything runs in your browser. Your ranges stay on your device.</span>
+  </div>
+</footer>
+
+<script>
+{
+/* ---- Add new tools here. status: 'live' or 'soon' ---- */
+const TOOLS=[
+  {name:'Range Picker',status:'live',href:'RangePicker.html',desc:'Build preflop ranges with raise, call, fold and mixed frequencies. Export to PioSOLVER, save as an image, autosave to a file.'},
+  {name:'More tools',status:'soon',desc:'New study tools are in the works. Check back soon.'}
+];
+const FEATURES=[
+  ['Click and drag painting','Raise, call, fold or a custom mix brush.'],
+  ['Live combo counts','Percent and combos out of 1326 for every action.'],
+  ['PioSOLVER export','Raise, call or both, in standard range shorthand with weights.'],
+  ['Image export','A clean PNG of the chart and totals, ready to share.'],
+  ['Saved range library','Name, duplicate and switch between as many ranges as you like.'],
+  ['Autosave to a file','Link a file on your drive and every change saves to it (Chrome or Edge).']
+];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+document.getElementById('cards').innerHTML=TOOLS.map(t=>`<article class="card${t.status=='soon'?' soon':''}">
+  <span class="tag ${t.status}">${t.status=='live'?'Live':'Coming soon'}</span>
+  <h3>${esc(t.name)}</h3><p>${esc(t.desc)}</p>
+  ${t.status=='live'?`<a class="btn" href="${esc(t.href)}">Open</a>`:''}</article>`).join('');
+document.getElementById('flist').innerHTML=FEATURES.map(([a,b])=>`<li><b>${a}</b><span>${b}</span></li>`).join('');
+
+/* generic sample chart in the hero: roughly a third raise, call and fold by hand strength */
+const RK='AKQJT98765432';
+const cells=[];
+for(let i=0;i<13;i++)for(let j=0;j<13;j++){
+  const hi=12-Math.min(i,j),lo=12-Math.max(i,j),pair=i==j,suited=i<j,gap=hi-lo;
+  const score=hi*1.2+lo+(pair?10:0)+(suited?3:0)-(gap>1?(gap-1)*0.6:0);
+  cells.push({n:pair?RK[i]+RK[i]:suited?RK[i]+RK[j]+'s':RK[j]+RK[i]+'o',k:pair?6:suited?4:12,score});
+}
+const order=[...cells].sort((a,b)=>b.score-a.score);
+let acc=0;
+order.forEach(c=>{const mid=(acc+c.k/2)/1326;acc+=c.k;c.p=mid});
+const R='var(--r)',C='var(--c)',F='var(--f)';
+const fill=p=>p<0.31?R:p<0.335?`linear-gradient(90deg,${R} 50%,${C} 50%)`:p<0.645?C:p<0.67?`linear-gradient(90deg,${C} 50%,${F} 50%)`:F;
+const h=cells.map(c=>`<span style="background:${fill(c.p)}">${c.n}</span>`).join('');
+document.getElementById('mini').innerHTML=h;
+}
+</script>
+</body>
+</html>
